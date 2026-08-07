@@ -1,0 +1,234 @@
+{
+  "version": "1.0",
+  "meta": {
+    "name": "水压采集与控制实验",
+    "author": "lab team",
+    "description": "演示设备、场景、动作和过程的 JSON DSL 示例"
+  },
+  "devices": [
+    {
+      "id": "sensor_pressure",
+      "name": "压力传感器",
+      "kind": "sensor",
+      "icon": "sensor-pressure",
+      "description": "采集水压数据",
+      "attributes": {
+        "unit": "kPa",
+        "sampleRate": 10
+      },
+      "states": [
+        {
+          "id": "idle",
+          "label": "待机",
+          "attributes": {
+            "enabled": false
+          }
+        },
+        {
+          "id": "running",
+          "label": "运行",
+          "attributes": {
+            "enabled": true
+          }
+        }
+      ],
+      "configs": [
+        {
+          "id": "default",
+          "name": "默认配置",
+          "description": "普通采样模式",
+          "properties": {
+            "threshold": 50
+          }
+        }
+      ]
+    },
+    {
+      "id": "logger_file",
+      "name": "文件记录器",
+      "kind": "storage",
+      "icon": "file-log",
+      "description": "保存采集结果到文件",
+      "attributes": {
+        "format": "json"
+      },
+      "states": [
+        {
+          "id": "closed",
+          "label": "关闭",
+          "attributes": {
+            "open": false
+          }
+        },
+        {
+          "id": "opened",
+          "label": "打开",
+          "attributes": {
+            "open": true
+          }
+        }
+      ],
+      "configs": [
+        {
+          "id": "default",
+          "name": "默认配置",
+          "properties": {
+            "path": "output/result.json"
+          }
+        }
+      ]
+    },
+    {
+      "id": "station_pack",
+      "name": "采集工位",
+      "kind": "composite",
+      "members": ["sensor_pressure", "logger_file"],
+      "description": "由传感器和记录器组成的复合设备",
+      "states": [
+        {
+          "id": "idle",
+          "label": "待机",
+          "attributes": {
+            "enabled": false
+          }
+        },
+        {
+          "id": "running",
+          "label": "运行",
+          "attributes": {
+            "enabled": true
+          }
+        }
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "scene_main",
+      "name": "主实验现场",
+      "devices": [
+        {
+          "device": "sensor_pressure",
+          "config": "default",
+          "state": "idle"
+        },
+        {
+          "device": "logger_file",
+          "config": "default",
+          "state": "closed"
+        },
+        {
+          "device": "station_pack",
+          "state": "idle"
+        }
+      ],
+      "layout": {
+        "nodes": [
+          {
+            "id": "sensor_pressure",
+            "x": 120,
+            "y": 100
+          },
+          {
+            "id": "logger_file",
+            "x": 380,
+            "y": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "sensor_pressure",
+            "to": "logger_file",
+            "type": "data"
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "open_logger",
+      "name": "打开记录器",
+      "dependsOn": ["logger_file"],
+      "operations": [
+        {
+          "target": "logger_file",
+          "command": "open",
+          "args": {
+            "mode": "append"
+          },
+          "setState": "opened"
+        }
+      ]
+    },
+    {
+      "id": "start_sampling",
+      "name": "开始采样",
+      "dependsOn": ["sensor_pressure", "logger_file"],
+      "operations": [
+        {
+          "target": "sensor_pressure",
+          "command": "start",
+          "args": {
+            "interval": 10
+          },
+          "setState": "running"
+        },
+        {
+          "target": "logger_file",
+          "command": "write",
+          "args": {
+            "topic": "pressure"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stop_sampling",
+      "name": "停止采样",
+      "dependsOn": ["sensor_pressure"],
+      "operations": [
+        {
+          "target": "sensor_pressure",
+          "command": "stop",
+          "setState": "idle"
+        }
+      ]
+    }
+  ],
+  "procedures": [
+    {
+      "id": "proc_main",
+      "name": "主实验过程",
+      "scene": "scene_main",
+      "steps": [
+        {
+          "type": "action",
+          "ref": "open_logger"
+        },
+        {
+          "type": "action",
+          "ref": "start_sampling"
+        },
+        {
+          "type": "loop",
+          "count": 3,
+          "body": [
+            {
+              "type": "wait",
+              "seconds": 1
+            },
+            {
+              "type": "annotate",
+              "text": "循环采集一次数据"
+            }
+          ]
+        },
+        {
+          "type": "action",
+          "ref": "stop_sampling"
+        }
+      ]
+    }
+  ]
+}
